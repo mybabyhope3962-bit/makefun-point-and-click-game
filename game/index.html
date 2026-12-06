@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lantern Keeper's Last Night</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e18; font-family: Georgia, 'Times New Roman', serif; }
+  #stage { position: fixed; inset: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
+  .hud { position: absolute; left: 0; right: 0; pointer-events: none; color: #f3e9d2; }
+  #topbar { top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px; }
+  #roomName { font-size: 20px; letter-spacing: 1px; text-shadow: 0 2px 6px #000; }
+  #objective { font-size: 14px; font-style: italic; color: #ffe9a8; text-shadow: 0 1px 4px #000; max-width: 560px; text-align: right; }
+  #controls { position: absolute; top: 52px; right: 14px; display: flex; gap: 8px; pointer-events: auto; }
+  .btn { background: rgba(20,26,44,.85); color: #f3e9d2; border: 1px solid #8a7a4d; border-radius: 8px; padding: 6px 12px; font-family: inherit; font-size: 14px; cursor: pointer; }
+  .btn:hover { background: rgba(52,64,102,.9); }
+  #hoverTag { position: absolute; padding: 3px 10px; background: rgba(10,12,24,.88); border: 1px solid #c9a959; border-radius: 999px; font-size: 14px; color: #ffe9a8; display: none; transform: translate(-50%, -160%); white-space: nowrap; }
+  #dialogue { bottom: 96px; display: none; justify-content: center; }
+  #dialogueBox { pointer-events: auto; cursor: pointer; width: min(880px, 92%); background: linear-gradient(180deg, rgba(16,20,38,.94), rgba(10,12,26,.96)); border: 1px solid #c9a959; border-radius: 12px; padding: 12px 18px 10px; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
+  #speaker { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #ffb35c; margin-bottom: 4px; }
+  #dialogueText { font-size: 19px; line-height: 1.45; min-height: 28px; }
+  #dialogueHint { font-size: 12px; color: #b8ab84; text-align: right; margin-top: 4px; }
+  #inventoryBar { bottom: 0; height: 92px; background: linear-gradient(180deg, rgba(14,17,32,.92), rgba(8,10,20,.97)); border-top: 1px solid #6d5f38; display: flex; align-items: center; gap: 10px; padding: 8px 14px; pointer-events: auto; }
+  #invLabel { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #c9b97e; writing-mode: vertical-rl; }
+  #inventory { display: flex; gap: 8px; }
+  .slot { width: 66px; height: 66px; border: 1px solid #57492a; border-radius: 10px; background: rgba(255,240,200,.05); position: relative; cursor: pointer; }
+  .slot.selected { border-color: #ffd76a; box-shadow: 0 0 0 2px rgba(255,215,106,.45), 0 0 14px rgba(255,190,60,.35); }
+  .slot canvas { width: 100%; height: 100%; display: block; }
+  .slot .itemName { position: absolute; left: 0; right: 0; bottom: -18px; font-size: 11px; text-align: center; color: #e8dcb8; }
+  #selectedHint { margin-left: auto; font-size: 14px; font-style: italic; color: #ffe9a8; max-width: 300px; text-align: right; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,7,16,.55); }
+  .panel { width: min(640px, 90%); background: linear-gradient(180deg, #141a30, #0c1020); border: 1px solid #c9a959; border-radius: 16px; padding: 28px 34px; color: #f3e9d2; text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  .panel h1 { margin: 0 0 6px; font-size: 34px; font-weight: normal; letter-spacing: 1px; }
+  .panel h2 { margin: 0 0 14px; font-size: 15px; font-weight: normal; font-style: italic; color: #cbbd8d; }
+  .panel p { font-size: 16px; line-height: 1.55; }
+  .panel .big { font-size: 18px; padding: 10px 26px; margin-top: 10px; }
+  .panel .keys { font-size: 13px; color: #b8ab84; margin-top: 14px; line-height: 1.6; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="The Lantern Keeper's Last Night: a point and click adventure. Click hotspots to walk and interact, click inventory items to select and use them."></canvas>
+  <div class="hud" id="topbar">
+    <div id="roomName">Keeper's Quarters</div>
+    <div id="objective"></div>
+  </div>
+  <div id="controls">
+    <button class="btn" id="hintBtn" type="button">Hint</button>
+    <button class="btn" id="muteBtn" type="button">Sound: on</button>
+    <button class="btn" id="restartBtn" type="button">Restart</button>
+  </div>
+  <div id="hoverTag"></div>
+  <div class="hud" id="dialogue">
+    <div id="dialogueBox" role="button" aria-label="Advance dialogue">
+      <div id="speaker">Wren</div>
+      <div id="dialogueText"></div>
+      <div id="dialogueHint">click or press Space ▸</div>
+    </div>
+  </div>
+  <div class="hud" id="inventoryBar">
+    <div id="invLabel">Satchel</div>
+    <div id="inventory"></div>
+    <div id="selectedHint"></div>
+  </div>
+  <div class="overlay" id="titleScreen">
+    <div class="panel">
+      <h1>The Lantern Keeper's<br>Last Night</h1>
+      <h2>a short point-and-click tale in one stormy lighthouse</h2>
+      <p>The great lamp has gone out, the supply ship <i>Meridian</i> is due before dawn, and Keeper Aldous is ashore with a broken leg. That leaves you, Wren — the apprentice — and one very opinionated cat.</p>
+      <p>Relight the lamp. Mind the cat.</p>
+      <button class="btn big" id="startBtn" type="button">Begin the night</button>
+      <div class="keys">Click to walk &amp; interact · hover shows what answers back<br>Click an item to select it, then click a hotspot — or another item — to use it<br>Right-click an item to examine it · Arrow keys walk · E interacts · Esc puts things down · M mutes</div>
+    </div>
+  </div>
+  <div class="overlay" id="endingScreen" style="display:none">
+    <div class="panel">
+      <h1>The Light Holds</h1>
+      <h2>the Meridian rounds the point, safe</h2>
+      <p id="endingText">Dawn comes up grey and gold over a settling sea. Below, Miso is asleep on the warm rug as if she did all of it herself. Perhaps she did. The lamp turns, steady and bright — and for the first time, it is your light.</p>
+      <button class="btn big" id="againBtn" type="button">Play the night again</button>
+      <button class="btn big" id="lingerBtn" type="button">Linger a while</button>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
